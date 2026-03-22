@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Neural Code Explainer & AI Chatbot</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet" />
+    
+    <style>
+        /* ─── CSS VARIABLES & RESET ─── */
+        :root {
+            --bg-base: #0f111a;
+            --bg-panel: #1a1d27;
+            --bg-card: #232736;
+            --bg-hover: #2a2e3f;
+            --accent: #6366f1;
+            --accent-hover: #818cf8;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --border: #2e3346;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --success: #10b981;
+            --radius: 12px;
+            --font-sans: 'Inter', sans-serif;
+            --font-mono: 'Fira Code', monospace;
+            --ease: cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; scroll-behavior: smooth; }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* ─── SCROLLBARS ─── */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-base); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; border: 2px solid var(--bg-base); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        header {
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem 1.5rem;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            z-index: 10;
+        }
+
+        .logo { display: flex; align-items: center; gap: 0.75rem; }
+        .logo-icon { font-size: 1.5rem; filter: drop-shadow(0 0 8px rgba(99,102,241,0.5)); }
+        .logo h1 { font-size: 1.1rem; font-weight: 600; font-family: var(--font-mono); letter-spacing: -0.5px;}
+
+        .header-actions { display: flex; align-items: center; gap: 1rem; }
+        .api-status {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.3rem 0.7rem;
+            background: var(--bg-card);
+            border-radius: 99px;
+            border: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); transition: background 0.3s; }
+        .status-dot.online { background: var(--success); }
+        .status-dot.offline { background: var(--danger); box-shadow: 0 0 8px var(--danger); }
+
+        .chat-toggle-btn {
+            display: none;
+            background: var(--accent);
+            color: white;
+            border: none;
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            z-index: 200;
+        }
+        .chat-toggle-btn:hover { background: var(--accent-hover); }
+
+        .chat-close-btn {
+            display: none;
+            background: transparent;
+            color: var(--text-muted);
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        main {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr 350px;
+            flex: 1;
+            min-height: 0;
+            overflow: hidden;
+            transition: all 0.4s var(--ease);
+        }
+
+        .col {
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border);
+            background: var(--bg-base);
+            height: 100%;
+            min-height: 0;
+            overflow: hidden;
+        }
+        .col:last-child { border-right: none; }
+
+        .col-header {
+            flex-shrink: 0;
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .col-header h2 { font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+
+        .editor-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+        textarea.code-input {
+            flex: 1;
+            width: 100%;
+            background: transparent;
+            color: var(--text-main);
+            font-family: var(--font-mono);
+            font-size: 14px;
+            line-height: 1.6;
+            padding: 1rem;
+            border: none;
+            resize: none;
+            outline: none;
+            tab-size: 4;
+            overflow-y: auto;
+        }
+        
+        .editor-footer {
+            flex-shrink: 0;
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-panel);
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+        }
+
+        .tabs-nav {
+            flex-shrink: 0;
+            display: flex;
+            padding: 0 1rem;
+            background: var(--bg-panel);
+            border-bottom: 1px solid var(--border);
+            gap: 0.5rem;
+        }
+        .tab-btn {
+            background: transparent;
+            color: var(--text-muted);
+            border: none;
+            padding: 0.75rem 1rem;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+        .tab-content {
+            flex: 1;
+            padding: 1.25rem;
+            overflow-y: auto;
+            display: none;
+        }
+        .tab-content.active { display: block; }
+
+        .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.25rem; }
+        .card h3 { font-size: 0.95rem; font-weight: 600; margin-bottom: 1rem; color: var(--accent); }
+
+        .badge { padding: 0.25rem 0.75rem; border-radius: 99px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; }
+        .badge.recursion, .badge.high { background: rgba(239, 68, 68, 0.1); color: var(--danger); }
+        .badge.low { background: rgba(16, 185, 129, 0.1); color: var(--success); }
+
+        .line-analysis { font-family: var(--font-mono); font-size: 0.85rem; }
+        .line-row { display: flex; border-bottom: 1px solid var(--border); padding: 0.5rem 0; }
+        .line-num { width: 3rem; color: var(--text-muted); opacity: 0.5; flex-shrink: 0; }
+
+        .chat-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: hidden; position: relative; }
+        .chat-messages {
+            flex: 1;
+            padding: 1.25rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            min-height: 0;
+        }
+        .msg { max-width: 85%; padding: 0.75rem 1rem; border-radius: var(--radius); font-size: 0.9rem; line-height: 1.5; word-wrap: break-word; }
+        .msg-bot { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border); border-bottom-left-radius: 2px; }
+        .msg-user { align-self: flex-end; background: var(--accent); color: white; border-bottom-right-radius: 2px; }
+        .msg-error { align-self: center; background: rgba(239, 68, 68, 0.1); color: var(--danger); border: 1px solid var(--danger); width: 100%; text-align: center; }
+
+        .chat-input-area {
+            flex-shrink: 0;
+            padding: 1rem;
+            background: var(--bg-panel);
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 0.5rem;
+        }
+        .chat-input-area input { flex: 1; background: var(--bg-base); border: 1px solid var(--border); color: var(--text-main); padding: 0.7rem 1rem; border-radius: 6px; outline: none; }
+
+        .btn { background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border); padding: 0.6rem 1.2rem; border-radius: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 0.5rem; font-weight: 500; font-size: 0.85rem; }
+        .btn-primary { background: var(--accent); color: white; border: none; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .markdown-body pre { background: #0d1117; padding: 0.75rem; border-radius: 6px; overflow-x: auto; margin: 0.5rem 0; border: 1px solid var(--border); }
+        .markdown-body code { font-family: var(--font-mono); color: #a5d6ff; background: rgba(0,0,0,0.2); padding: 0.1rem 0.3rem; border-radius: 3px; }
+
+        .loader { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.2); border-radius: 50%; border-top-color: currentColor; animation: spin 0.8s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        @media (max-width: 1200px) {
+            main { grid-template-columns: 1fr 1fr; }
+            .col-chat { 
+                position: fixed; 
+                right: 0; 
+                top: 60px; 
+                bottom: 0; 
+                width: 350px; 
+                z-index: 500; 
+                transform: translateX(100%); 
+                border-left: 1px solid var(--border); 
+                box-shadow: -10px 0 30px rgba(0,0,0,0.5);
+                height: calc(100% - 60px); 
+            }
+            .col-chat.open { transform: translateX(0); }
+            .chat-toggle-btn { display: flex; }
+            .chat-close-btn { display: block; }
+        }
+        @media (max-width: 900px) {
+            main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+            .col { border-right: none; border-bottom: 1px solid var(--border); }
+        }
+        @media (max-width: 600px) {
+            .col-chat { width: 100%; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">
+            <span class="logo-icon">🧠</span>
+            <h1>Neural Code Explainer</h1>
+        </div>
+        <div class="header-actions">
+            <span class="api-status" id="api-status">
+                <span class="status-dot" id="status-dot"></span>
+                <span id="status-text" class="status-text-label">Checking...</span>
+            </span>
+            <button class="chat-toggle-btn" onclick="window.toggleChat()"><span>💬</span></button>
+        </div>
+    </header>
+
+    <main>
+        <section class="col">
+            <div class="col-header">
+                <h2>1. Input Code</h2>
+                <select class="lang-select" id="lang-select">
+                    <option value="python">Python</option>
+                    <option value="javascript">JavaScript</option>
+                </select>
+            </div>
+            <div class="editor-wrap">
+                <textarea class="code-input" id="code-input" spellcheck="false" placeholder="# Paste code here..."></textarea>
+            </div>
+            <div class="editor-footer">
+                <button class="btn btn-primary" id="btn-analyze" onclick="window.runAnalysis()">Analyze Code</button>
+                <button class="btn" onclick="document.getElementById('code-input').value=''; window.clearResults();">Clear</button>
+            </div>
+        </section>
+
+        <section class="col">
+            <div class="col-header"><h2>2. Results</h2></div>
+            <div class="tabs-nav">
+                <button class="tab-btn active" onclick="window.switchTab('tab-overview')">Overview</button>
+                <button class="tab-btn" onclick="window.switchTab('tab-lines')">Line-by-Line</button>
+            </div>
+            <div id="tab-overview" class="tab-content active">
+                <div id="overview-placeholder" class="placeholder-text">Run analysis first.</div>
+                <div id="overview-results" style="display:none;">
+                    <div class="card" style="display:flex; justify-content:space-between; align-items:center;">
+                        <h3>ML Prediction</h3>
+                        <span id="risk-badge" class="badge">PENDING</span>
+                    </div>
+                    <div class="card">
+                        <h3>AI Summary</h3>
+                        <div id="ai-summary" class="markdown-body"></div>
+                    </div>
+                </div>
+            </div>
+            <div id="tab-lines" class="tab-content"><div id="lines-content" class="line-analysis"></div></div>
+        </section>
+
+        <section class="col col-chat" id="col-chat">
+            <div class="col-header">
+                <h2>AI Assistant</h2>
+                <button class="chat-close-btn" onclick="window.toggleChat()">&times;</button>
+            </div>
+            <div class="chat-wrap">
+                <div class="chat-messages" id="chat-messages">
+                    <div class="msg msg-bot">Hi! I'm your AI assistant. Analyze code to get started.</div>
+                </div>
+                <div class="chat-input-area">
+                    <input type="text" id="chat-input" placeholder="Ask anything..." onkeypress="if(event.key==='Enter') window.sendChat()" />
+                    <button class="btn btn-primary" id="btn-chat" onclick="window.sendChat()">Send</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        (function() {
+            const API_BASE = '/api';
+
+            // ─── UTILS ───
+            function escapeHtml(unsafe) {
+                if(!unsafe) return '';
+                return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            }
+
+            function parseMarkdown(text) {
+                if(!text) return '';
+                let p = escapeHtml(text);
+                p = p.replace(/```(\w*)\n([\s\S]*?)```/g, '<pre><code>$2</code></pre>');
+                p = p.replace(/`(.*?)`/g, '<code>$1</code>');
+                p = p.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                p = p.replace(/\*(.*?)\*/g, '<em>$1</em>');
+                p = p.replace(/^\s*-\s+(.*)$/gm, '<ul><li>$1</li></ul>');
+                p = p.replace(/<\/ul>\n<ul>/g, ''); 
+                p = p.replace(/\n\n/g, '</p><p>');
+                p = p.replace(/\n/g, '<br>');
+                return `<p>${p}</p>`;
+            }
+
+            window.appendMessage = function(role, text) {
+                const container = document.getElementById('chat-messages');
+                if(!container) return;
+                const div = document.createElement('div');
+                div.className = `msg msg-${role} markdown-body`;
+                div.innerHTML = parseMarkdown(text);
+                container.appendChild(div);
+                container.scrollTo({ top: container.scrollHeight, behavior: 'smooth' });
+            };
+
+            function appendTypingIndicator() {
+                const id = 'typing-' + Date.now();
+                const container = document.getElementById('chat-messages');
+                if(!container) return '';
+                const div = document.createElement('div');
+                div.id = id;
+                div.className = 'msg msg-bot';
+                div.innerHTML = '<span class="loader"></span> <em>Analyzing...</em>';
+                container.appendChild(div);
+                container.scrollTop = container.scrollHeight;
+                return id;
+            }
+
+            // ─── CORE FUNCTIONS ───
+            window.toggleChat = function() {
+                const chat = document.getElementById('col-chat');
+                chat.classList.toggle('open');
+                if(chat.classList.contains('open')) document.getElementById('chat-input').focus();
+            };
+
+            window.switchTab = function(id) {
+                document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                if(window.event && window.event.target) window.event.target.classList.add('active');
+                const t = document.getElementById(id);
+                if(t) t.classList.add('active');
+            };
+
+            window.clearResults = function() {
+                document.getElementById('overview-placeholder').style.display = 'block';
+                document.getElementById('overview-results').style.display = 'none';
+                document.getElementById('lines-content').innerHTML = '';
+            };
+
+            window.runAnalysis = async function() {
+                const code = document.getElementById('code-input').value.trim();
+                const lang = document.getElementById('lang-select').value;
+                if(!code) return alert("Enter code.");
+
+                const btn = document.getElementById('btn-analyze');
+                const oldHtml = btn.innerHTML;
+                btn.innerHTML = '<span class="loader"></span>';
+                btn.disabled = true;
+
+                document.getElementById('overview-placeholder').style.display = 'none';
+                document.getElementById('overview-results').style.display = 'block';
+                document.getElementById('ai-summary').innerHTML = '<span class="loader"></span> Analyzing...';
+
+                try {
+                    const res = await fetch(`${API_BASE}/analyze`, {
+                        method:'POST',
+                        headers:{'Content-Type':'application/json'},
+                        body: JSON.stringify({ code, language:lang })
+                    });
+                    if(!res.ok) throw new Error("Fail");
+                    const data = await res.json();
+
+                    document.getElementById('risk-badge').textContent = data.category || 'UNKNOWN';
+                    document.getElementById('risk-badge').className = 'badge ' + (data.category?.toLowerCase() || '');
+                    document.getElementById('ai-summary').innerHTML = parseMarkdown(data.summary);
+
+                    // Line by Line
+                    const linesCont = document.getElementById('lines-content');
+                    linesCont.innerHTML = '';
+                    if(data.explanation) {
+                        data.explanation.forEach(it => {
+                            const row = document.createElement('div');
+                            row.className = 'line-row';
+                            row.innerHTML = `<div class="line-num">${it.line}</div><div class="line-code"><strong>${it.code}</strong><br><small>↳ ${it.text}</small></div>`;
+                            linesCont.appendChild(row);
+                        });
+                    }
+                    window.appendMessage('bot', `Analysis complete! Category: **${data.category}**`);
+                } catch(e) {
+                    document.getElementById('ai-summary').innerHTML = 'Error happened.';
+                } finally {
+                    btn.innerHTML = oldHtml;
+                    btn.disabled = false;
+                }
+            };
+
+            window.sendChat = async function() {
+                const input = document.getElementById('chat-input');
+                const btn = document.getElementById('btn-chat');
+                const msg = input.value.trim();
+                if(!msg) return;
+
+                input.value = '';
+                input.disabled = true;
+                btn.disabled = true;
+                window.appendMessage('user', msg);
+                const tid = appendTypingIndicator();
+
+                try {
+                    const ctx = document.getElementById('code-input').value;
+                    const res = await fetch(`${API_BASE}/chat`, {
+                        method:'POST',
+                        headers:{'Content-Type':'application/json'},
+                        body: JSON.stringify({ message:msg, context:ctx })
+                    });
+                    const data = await res.json();
+                    const el = document.getElementById(tid); if(el) el.remove();
+                    window.appendMessage('bot', data.reply);
+                } catch(e) {
+                    const el = document.getElementById(tid); if(el) el.remove();
+                    window.appendMessage('error', 'Network Error');
+                } finally {
+                    input.disabled = false;
+                    btn.disabled = false;
+                    input.focus();
+                }
+            };
+
+            async function checkHealth() {
+                const dot = document.getElementById('status-dot');
+                const txt = document.getElementById('status-text');
+                try {
+                    const res = await fetch(`${API_BASE}/health`);
+                    const data = await res.json();
+                    dot.style.background = '#10b981';
+                    txt.textContent = data.modelLoaded ? 'Ready' : 'Fallback';
+                } catch(e) {
+                    dot.style.background = '#ef4444';
+                    txt.textContent = 'Offline';
+                }
+            }
+
+            document.addEventListener('DOMContentLoaded', () => {
+                checkHealth();
+                setInterval(checkHealth, 30000);
+            });
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "vocab_size": 159,
+  "num_classes": 8,
+  "labels": {
+    "data_structure": 0,
+    "dynamic_programming": 1,
+    "graph": 2,
+    "math": 3,
+    "recursion": 4,
+    "searching": 5,
+    "sorting": 6,
+    "string_manipulation": 7
+  },
+  "max_sequence_length": 200,
+  "embedding_dim": 64,
+  "epochs_trained": 50,
+  "final_loss": 0.012224099598824978,
+  "final_accuracy": 1.0
+}
